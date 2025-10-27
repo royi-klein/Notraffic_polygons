@@ -1,0 +1,49 @@
+services:
+  db-test:
+    image: mysql:8.0
+    container_name: notraffic-db-test
+    environment:
+      MYSQL_ROOT_PASSWORD: testpassword
+      MYSQL_DATABASE: polygons_test
+    tmpfs:
+      - /var/lib/mysql  # Use tmpfs for faster tests (data in memory)
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-ptestpassword"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - test-network
+
+  backend-test:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: notraffic-backend-test
+    command: npm test
+    environment:
+      DB_HOST: db-test
+      DB_USER: root
+      DB_PASSWORD: testpassword
+      DB_NAME: polygons_test
+      NODE_ENV: test
+    depends_on:
+      db-test:
+        condition: service_healthy
+    networks:
+      - test-network
+  
+
+  frontend-test:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.test
+    container_name: notraffic-frontend-test
+    environment:
+      NODE_ENV: test
+    networks:
+      - test-network
+
+networks:
+  test-network:
+    driver: bridge
